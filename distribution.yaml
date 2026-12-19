@@ -1,0 +1,18 @@
+name: portal-wiki
+version: 0.1.0
+description: "Research and knowledge-base Nous Portal profile for Karpathy's llm-wiki / Obsidian pattern: planner + parallel source-reader delegation, strict grounding and raw/ immutability SOUL, bundled wiki-research-fanout skill, paused weekly wiki-lint cron, and probed low-cost Portal models."
+hermes_requires: ">=1.0.0"
+author: "witcheer"
+license: "MIT"
+env_requires:
+  - name: WIKI_PATH
+    description: "Folder for your markdown wiki / Obsidian vault (defaults to ~/wiki if unset)"
+    required: false
+    default: "~/wiki"
+distribution_owned:
+  - SOUL.md
+  - config.yaml
+  - skills/wiki-research-fanout
+  - cron/jobs.json
+  - README.md
+  - LICENSE

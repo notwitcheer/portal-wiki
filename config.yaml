@@ -1,0 +1,166 @@
+# portal-wiki v0.1.0
+# Every model below is a Nous Portal slug. Prices change; check
+# https://portal.nousresearch.com/models before trusting any number in README.md.
+#
+# Shape: a fast, low-cost main synthesiser (anthropic/claude-haiku-5.5) owns
+# wiki orientation, cross-linking, contradiction tracking, and file edits;
+# delegate_task children fan out across multiple URLs/papers in parallel on a
+# cheaper reader model (deepseek/deepseek-v4-flash-0731) with a cross-lab
+# fallback; every side task is pinned to a probed low-cost Portal model so long
+# research sessions and compression stay cheap (auxiliary "auto" = main model).
+
+model:
+  provider: nous
+  default: anthropic/claude-haiku-5.5
+
+fallback_providers:
+  - provider: nous
+    model: xiaomi/mimo-v2.6-pro
+  - provider: nous
+    model: deepseek/deepseek-v4-pro
+
+# Set your own IANA timezone so weekly lint schedules and wiki dates match your clock:
+#   portal-wiki config set timezone Europe/London
+# Empty = the machine's local time (often UTC on a VPS or cloud box).
+timezone: ""
+
+display:
+  show_cost: true                             # $ in the status bar, so spend is visible
+
+agent:
+  # End-of-pipeline toolset subtraction across CLI, Desktop, mobile app,
+  # messaging gateways, and cron. Strips computer_use and image_gen (not needed
+  # for a markdown research wiki). Keeps file, web, browser, vision, delegation,
+  # code_execution (used by official/research/llm-wiki programmatic lint),
+  # terminal (for optional obsidian-headless sync / local PDF tools, guarded by
+  # approvals below), memory, session_search, skills, cronjob, todo, clarify,
+  # and connections (optional Notion / Google Drive / Google Docs / YouTube).
+  disabled_toolsets:
+    - computer_use
+    - image_gen
+
+delegation:
+  # Parallel source readers spawned via delegate_task run on this model. No
+  # provider key: children inherit the main model's Nous Portal sign-in. A
+  # cross-lab fallback ensures one provider hiccup does not stall a fan-out.
+  model: deepseek/deepseek-v4-flash-0731
+  fallback_providers:
+    - provider: nous
+      model: qwen/qwen4-35b-a3b
+
+approvals:
+  mode: smart
+  cron_mode: deny
+  single_query_mode: deny
+  unattended_mode: deny
+  # Appended to the smart-approval classifier's system prompt (trusted channel).
+  smart_policy: |
+    Always ESCALATE any command that modifies, overwrites, moves, or deletes files inside raw/ in the wiki directory, deletes files outside the wiki directory, or runs git push --force or rm -rf. Read-only inspection, sha256 hashing, local PDF text extraction, and obsidian-headless sync commands are safe.
+
+tools:
+  tool_search:
+    # Hermes v1.0.4+ default defer list with cronjob_manage and session_search
+    # removed so past-research recall and weekly lint scheduling load eagerly
+    # on the first turn. An explicit list replaces the default wholesale;
+    # compare with `hermes config get tools.tool_search.defer` on a fresh
+    # profile after a Hermes update if you want newly deferred tools.
+    defer:
+      - computer_use
+      - image_generate
+      - todo_list
+      - process_manage
+      - browser_vault
+      - text_to_speech
+      - drive_preview
+      - gui_tour
+      - desktop_preview
+      - annotate_preview
+      - manage_catalog
+      - show_tip
+      - desktop_project
+      - close_terminal
+      - set_theme
+      - read_terminal
+      - read_window_below
+      - focus_pane
+
+auxiliary:
+  # Paper figures, benchmark charts, architecture diagrams, and whiteboard
+  # photos. An explicit vision backend routes images through this describer
+  # (5.5x cheaper and 2.3x faster than main on our 2026-12-16 probe, and keeps
+  # working if you /model to a text-only main like deepseek-v4-pro). To send
+  # images straight to a native-vision main instead, set
+  # auxiliary.vision.provider to auto and auxiliary.vision.model to "".
+  vision:
+    provider: nous
+    model: google/gemma-4-26b-a4b-it
+    fallback_chain:
+      - provider: nous
+        model: qwen/qwen4-35b-a3b
+
+  # Hero slot for long research sessions: deepseek-v4-flash-0731 (low effort)
+  # kept 114/114 facts with 0 stale values across 3 chained rounds (3.7x
+  # cheaper and 1.4x faster than main), with two 114/114 cross-lab fallbacks.
+  compression:
+    provider: nous
+    model: deepseek/deepseek-v4-flash-0731
+    reasoning_effort: low
+    fallback_chain:
+      - provider: nous
+        model: qwen/qwen4-35b-a3b
+      - provider: nous
+        model: anthropic/claude-haiku-5.5
+
+  # Dangerous-command classifier. No reasoning_effort on purpose: Hermes sends
+  # the verdict call with thinking off and a 16-token budget unless an effort
+  # is set.
+  approval:
+    provider: nous
+    model: tencent/hy4-flash
+    fallback_chain:
+      - provider: nous
+        model: z-ai/glm-5.3-flash
+      - provider: nous
+        model: anthropic/claude-haiku-5.5
+
+  # Light side tasks: session titles, MCP summarisation, monitors, routing.
+  monitor:
+    provider: nous
+    model: deepseek/deepseek-v4-flash-0731
+    fallback_chain:
+      - provider: nous
+        model: qwen/qwen4-35b-a3b
+  title_generation:
+    provider: nous
+    model: deepseek/deepseek-v4-flash-0731
+    fallback_chain:
+      - provider: nous
+        model: qwen/qwen4-35b-a3b
+  mcp:
+    provider: nous
+    model: deepseek/deepseek-v4-flash-0731
+    fallback_chain:
+      - provider: nous
+        model: qwen/qwen4-35b-a3b
+  profile_describer:
+    provider: nous
+    model: deepseek/deepseek-v4-flash-0731
+  triage_specifier:
+    provider: nous
+    model: deepseek/deepseek-v4-flash-0731
+  tts_audio_tags:
+    provider: nous
+    model: deepseek/deepseek-v4-flash-0731
+  memory_query_rewrite:
+    provider: nous
+    model: deepseek/deepseek-v4-flash-0731
+  group_router:
+    provider: nous
+    model: deepseek/deepseek-v4-flash-0731
+
+  # Left on "auto" (= main model, anthropic/claude-haiku-5.5) on purpose:
+  #   background_review - writes your research preferences and wiki rules to
+  #                       memory; a weak writer pollutes memory.
+  #   curator           - consolidates skills; same reasoning.
+  #   review, kanban_decomposer, goal_judge, voice_chat, moa_reference,
+  #   moa_aggregator    - follow the main model.

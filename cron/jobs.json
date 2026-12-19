@@ -1,0 +1,24 @@
+{
+  "jobs": [
+    {
+      "id": "portal-wiki-weekly-lint",
+      "name": "weekly-wiki-lint",
+      "prompt": "Run a read-only weekly wiki-lint audit on $WIKI_PATH (default ~/wiki) using the wiki-research-fanout skill. Use read_file and search_files (do not modify raw/ or delete files). Check for broken [[wikilinks]], orphan pages, pages missing from index.md, frontmatter or tag taxonomy issues, contested/low-confidence pages, and stale or oversized pages. Report exact file paths and suggested fixes grouped by severity.",
+      "skills": [
+        "wiki-research-fanout"
+      ],
+      "skill": "wiki-research-fanout",
+      "schedule": {
+        "kind": "cron",
+        "expr": "0 9 * * 0",
+        "display": "0 9 * * 0"
+      },
+      "schedule_display": "0 9 * * 0",
+      "repeat": {
+        "times": null,
+        "completed": 0
+      },
+      "deliver": "bot-chat"
+    }
+  ]
+}
